@@ -1,245 +1,219 @@
 <script setup lang="ts">
-import { computed, ref, onMounted } from 'vue'
-
-definePageMeta({
-  colorMode: 'light'
-})
-
 /**
- * ARCHETYPE ANALYSIS:
- * Business: Sea Breeze Roofing
- * Category: Roofing Contractor
- * Primary Motivation: Urgent repair or high-stakes home improvement.
- * Selling Points: Dependability, speed, professional workmanship (based on customer feedback).
- * Design Direction: Clean, trustworthy, blue/coastal palette, focus on phone conversion.
+ * Sea Breeze Roofing - Professional Landing Page
+ * Built with Nuxt 4, Tailwind CSS v4, and Nuxt UI.
  */
 
+// 1. Data Fetching & Normalization
 const { data: live } = await useFetch('/api/info.json', {
   default: () => null
 })
 
-// Embedded fallback for SSR and resilience
-const fallback = {
-  "longitude": -129.9427086,
-  "title": "Sea Breeze Roofing",
-  "category": "Roofing contractor",
-  "phone": "(559) 213-3861",
-  "review_count": 3,
-  "review_rating": 3.7,
-  "latitude": 46.423669,
-  "longtitude": -129.9427086,
-  "thumbnail": "https://lh3.googleusercontent.com/grass-cs/AL4_8Wjzm04DwhKUwNwzCt8WzF5CvZJ8cvw9-7LrXL0AEK4XoagIvSBn8rLWREd0SI0D4GqB2x3-SzsnppyFNqOMuJZBuqCkqhwW-RBrxn8NgfkGP_Fa4qwchuns3Zx3pZRCcd6HNLvH=w408-h306-k-no",
-  "timezone": "America/Los_Angeles",
-  "user_reviews": [
-    {
-      "Name": "jamie roberts",
-      "Rating": 5,
-      "text_original": "They came in and got things done. When working with people to fix things we have had a hard time but Sea Breeze roofing was dependable and fast exceeded our expectations! I strongly recommend them to anyone! They are professional and do an amazing job!",
-      "published_at": "2021-08-28T01:17:17.381126Z"
-    },
-    {
-      "Name": "Dean Topping",
-      "Rating": 5,
-      "text_original": "Excellant Roofing company...I highly  recommend!!",
-      "published_at": "2019-11-29T03:54:05.562125Z"
-    }
-  ]
+const b = computed(() => live.value)
+
+// 2. Helpers & Utilities
+function cleanString(value: unknown): string {
+  if (typeof value !== 'string') return ''
+  const result = value.trim().replace(/\s+/g, ' ')
+  return (!result || result.toLowerCase() === 'n/a') ? '' : result
 }
 
-const b = computed(() => live.value || fallback)
-
-// Helper functions
-const cleanString = (val: unknown) => typeof val === 'string' ? val.trim().replace(/\s+/g, ' ') : ''
-const isNotEmpty = (val: unknown) => !!cleanString(val)
-const formatPhone = (phone: string) => phone.replace(/\D/g, '')
-
-const businessName = computed(() => cleanString(b.value?.title) || 'Sea Breeze Roofing')
-const businessCategory = computed(() => cleanString(b.value?.category) || 'Roofing Contractor')
 const phone = computed(() => cleanString(b.value?.phone))
-const email = computed(() => b.value?.emails?.[0] || null)
+const rating = computed(() => b.value?.review_rating || 0)
+const reviewCount = computed(() => b.value?.review_count || 0)
+const businessName = computed(() => cleanString(b.value?.title) || 'Sea Breeze Roofing')
 
-// Navigation
-const isMobileMenuOpen = ref(false)
-const navLinks = computed(() => {
-  const links = [
-    { label: 'About', href: '#about' },
-    { label: 'Services', href: '#services' }
-  ]
-  if (reviews.value.length > 0) links.push({ label: 'Reviews', href: '#reviews' })
-  links.push({ label: 'Contact', href: '#contact' })
-  return links
-})
-
-// Reviews Processing
+// Deduplicate and filter reviews
 const reviews = computed(() => {
-  const list = Array.isArray(b.value?.user_reviews) ? b.value.user_reviews : []
-  return list
-    .filter(r => r && (r.Rating >= 4) && (r.text_original || r.Description))
-    .slice(0, 6)
+  const all = [...(b.value?.user_reviews || []), ...(b.value?.user_reviews_extended || [])]
+  const unique = Array.from(new Map(all.map(r => [r.review_id, r])).values())
+  return unique.filter(r => r.Rating >= 4 && (r.Description || r.text_original)).slice(0, 6)
 })
 
-// Opening Hours
-const isMounted = ref(false)
-onMounted(() => { isMounted.value = true })
-
-// SEO
-const seoTitle = computed(() => `${businessName.value} | ${businessCategory.value} in Fresno Area`)
-const seoDesc = computed(() => `Sea Breeze Roofing is a professional roofing contractor known for dependable and fast service. Highly recommended for quality workmanship and reliable repairs.`)
-
-useHead({
-  htmlAttrs: { lang: 'en', class: 'scroll-smooth' }
-})
+// 3. SEO & Meta
+const description = "Sea Breeze Roofing: Dependable, fast, and professional roofing services. Highly recommended for quality workmanship and reliable home protection."
 
 useSeoMeta({
-  title: seoTitle,
-  description: seoDesc,
-  ogTitle: seoTitle,
-  ogDescription: seoDesc,
+  title: `${businessName.value} | Roofing Contractor in California`,
+  description,
+  ogTitle: `${businessName.value} | Professional Roofing Services`,
+  ogDescription: description,
   ogType: 'website',
-  twitterCard: 'summary_large_image'
+  twitterCard: 'summary_large_image',
 })
 
-// Mandatory OG Images
-defineOgImage('BusinessInfo.takumi', {}, { key: 'og', width: 1200, height: 630 })
-defineOgImage('BusinessInfoSquare.takumi', {}, { key: 'whatsapp', width: 800, height: 800 })
+defineOgImage(
+  'BusinessInfo.takumi',
+  {},
+  {
+    key: 'og',
+    width: 1200,
+    height: 630,
+  }
+)
 
-// Schema.org
+defineOgImage(
+  'BusinessInfoSquare.takumi',
+  {},
+  {
+    key: 'whatsapp',
+    width: 800,
+    height: 800,
+  }
+)
+
 useSchemaOrg([
   defineLocalBusiness({
     name: businessName.value,
     image: b.value?.thumbnail,
     telephone: phone.value,
     address: {
-      streetAddress: b.value?.complete_address?.street || '',
-      addressLocality: b.value?.complete_address?.city || 'Fresno',
-      addressRegion: b.value?.complete_address?.state || 'CA',
-      postalCode: b.value?.complete_address?.postal_code || '',
-      addressCountry: 'US'
+      streetAddress: b.value?.complete_address?.street,
+      addressLocality: b.value?.complete_address?.city,
+      addressRegion: b.value?.complete_address?.state,
+      postalCode: b.value?.complete_address?.postal_code,
+      addressCountry: b.value?.complete_address?.country
     },
     geo: {
       latitude: b.value?.latitude,
       longitude: b.value?.longitude || b.value?.longtitude
     },
-    aggregateRating: b.value?.review_rating ? {
-      ratingValue: b.value.review_rating,
-      reviewCount: b.value.review_count
-    } : undefined
+    aggregateRating: {
+      ratingValue: rating.value,
+      reviewCount: reviewCount.value
+    }
   })
 ])
 
-// Form Logic
-const form = ref({ name: '', email: '', phone: '', message: '', website: '' })
-const formStatus = ref<'idle' | 'sending' | 'success' | 'error'>('idle')
+useHead({
+  htmlAttrs: {
+    lang: 'en',
+    class: 'scroll-smooth'
+  }
+})
 
-const submitForm = () => {
-  if (form.value.website) { // Honeypot
+definePageMeta({
+  colorMode: 'light'
+})
+
+// 4. Client-side Logic (Form & Navigation)
+const isMenuOpen = ref(false)
+const formStatus = ref<'idle' | 'sending' | 'success' | 'error'>('idle')
+const form = reactive({
+  name: '',
+  email: '',
+  phone: '',
+  message: '',
+  website: '' // Honeypot
+})
+
+const currentYear = new Date().getFullYear()
+const isMounted = ref(false)
+onMounted(() => {
+  isMounted.value = true
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') isMenuOpen.value = false
+  })
+})
+
+const handleContact = () => {
+  if (form.website) {
     formStatus.value = 'success'
     return
   }
   
-  const recipient = email.value || 'info@seabreezeroofing.com'
-  const subject = encodeURIComponent(`Enquiry from ${form.value.name} via Website`)
+  if (!form.name || !form.email || !form.message) return
+
+  formStatus.value = 'sending'
+  
+  const subject = encodeURIComponent(`Enquiry from ${form.name} via Website`)
   const body = encodeURIComponent(
-    `Name: ${form.value.name}\n` +
-    `Email: ${form.value.email}\n` +
-    `Phone: ${form.value.phone}\n\n` +
-    `Message:\n${form.value.message}`
+    `Name: ${form.name}\n` +
+    `Email: ${form.email}\n` +
+    `Phone: ${form.phone || 'Not provided'}\n\n` +
+    `Message:\n${form.message}`
   )
   
-  window.location.href = `mailto:${recipient}?subject=${subject}&body=${body}`
-  formStatus.value = 'success'
+  const mailtoUrl = `mailto:${b.value?.emails?.[0] || 'seabreezeroofing@gmail.com'}?subject=${subject}&body=${body}`
+  
+  window.location.href = mailtoUrl
+  
+  setTimeout(() => {
+    formStatus.value = 'success'
+  }, 500)
 }
+
+const navLinks = [
+  { name: 'About', href: '#about' },
+  { name: 'Services', href: '#services' },
+  { name: 'Gallery', href: '#gallery' },
+  { name: 'Reviews', href: '#reviews' },
+  { name: 'Contact', href: '#contact' }
+]
 </script>
 
 <template>
-  <div 
-    class="min-h-screen bg-white text-slate-900 font-sans selection:bg-(--brand-soft) selection:text-(--brand-ink)"
-    style="--brand: #0ea5e9; --brand-dark: #0284c7; --brand-soft: #f0f9ff; --brand-ink: #0369a1;"
-  >
-    <!-- Skip Link -->
-    <a href="#content" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 z-100 bg-white px-4 py-2 border rounded-md shadow-lg">
+  <div class="min-h-screen bg-white text-neutral-900 font-sans selection:bg-(--brand-soft) selection:text-(--brand-ink)"
+       style="--brand: #0369a1; --brand-dark: #075985; --brand-soft: #f0f9ff; --brand-ink: #0c4a6e;">
+    
+    <!-- Accessibility: Skip to Content -->
+    <a href="#content" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 z-100 bg-white px-4 py-2 shadow-md rounded-md border border-neutral-200">
       Skip to content
     </a>
 
-    <!-- Header -->
-    <header class="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-100">
-      <div class="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex items-center justify-between h-16 sm:h-20">
-          <!-- Logo -->
-          <div class="flex-shrink-0">
-            <a href="#" class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-              <UIcon name="i-lucide-waves" class="text-(--brand) size-6 sm:size-7" />
-              <span>Sea Breeze <span class="text-(--brand)">Roofing</span></span>
-            </a>
+    <!-- Navigation Header -->
+    <header class="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-neutral-100 shadow-xs">
+      <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="size-10 bg-(--brand) rounded-lg flex items-center justify-center text-white shrink-0">
+            <UIcon name="i-lucide-waves" class="size-6" />
           </div>
-
-          <!-- Desktop Nav -->
-          <nav class="hidden md:flex items-center gap-8">
-            <a 
-              v-for="link in navLinks" 
-              :key="link.href" 
-              :href="link.href"
-              class="text-sm font-medium text-slate-600 hover:text-(--brand-ink) transition-colors"
-            >
-              {{ link.label }}
-            </a>
-            <UButton 
-              v-if="phone"
-              :to="`tel:${formatPhone(phone)}`" 
-              color="primary" 
-              class="bg-(--brand) hover:bg-(--brand-dark) rounded-full px-6"
-            >
-              Call Now
-            </UButton>
-          </nav>
-
-          <!-- Mobile Toggle -->
-          <button 
-            class="md:hidden p-2 text-slate-600 hover:text-slate-900 focus:outline-hidden"
-            @click="isMobileMenuOpen = !isMobileMenuOpen"
-            :aria-expanded="isMobileMenuOpen"
-            aria-controls="mobile-menu"
-          >
-            <UIcon :name="isMobileMenuOpen ? 'i-lucide-x' : 'i-lucide-menu'" class="size-6" />
-          </button>
+          <span class="text-xl font-bold tracking-tight text-neutral-900">{{ businessName }}</span>
         </div>
-      </div>
 
-      <!-- Mobile Menu -->
-      <Transition
-        enter-active-class="transition duration-200 ease-out"
-        enter-from-class="opacity-0 -translate-y-4"
-        enter-to-class="opacity-100 translate-y-0"
-        leave-active-class="transition duration-150 ease-in"
-        leave-from-class="opacity-100 translate-y-0"
-        leave-to-class="opacity-0 -translate-y-4"
-      >
-        <div 
-          v-if="isMobileMenuOpen"
-          id="mobile-menu"
-          class="md:hidden absolute top-full left-0 w-full bg-white border-b border-slate-100 shadow-xl"
-        >
-          <div class="px-4 py-6 space-y-4">
-            <a 
-              v-for="link in navLinks" 
-              :key="link.href" 
-              :href="link.href"
-              class="block text-lg font-semibold text-slate-900"
-              @click="isMobileMenuOpen = false"
-            >
-              {{ link.label }}
-            </a>
-            <div class="pt-4 border-t border-slate-50">
-              <UButton 
-                v-if="phone"
-                :to="`tel:${formatPhone(phone)}`" 
-                block
-                size="lg"
-                class="bg-(--brand) hover:bg-(--brand-dark)"
-              >
-                Call {{ phone }}
-              </UButton>
-            </div>
+        <!-- Desktop Menu -->
+        <div class="hidden md:flex items-center gap-8">
+          <a v-for="link in navLinks" :key="link.href" :href="link.href" 
+             class="text-sm font-medium text-neutral-600 hover:text-(--brand-ink) transition-colors">
+            {{ link.name }}
+          </a>
+          <UButton v-if="phone" :to="`tel:${phone}`" size="lg" color="blue" class="bg-(--brand) hover:bg-(--brand-dark) text-white font-semibold rounded-full shadow-md transition-transform hover:scale-105">
+            <template #leading>
+              <UIcon name="i-lucide-phone" class="size-4" />
+            </template>
+            Call Now
+          </UButton>
+        </div>
+
+        <!-- Mobile Toggle -->
+        <button @click="isMenuOpen = !isMenuOpen" 
+                class="md:hidden p-2 text-neutral-600 hover:bg-neutral-50 rounded-lg transition-colors"
+                :aria-expanded="isMenuOpen" aria-controls="mobile-menu">
+          <span class="sr-only">Toggle menu</span>
+          <UIcon :name="isMenuOpen ? 'i-lucide-x' : 'i-lucide-menu'" class="size-6" />
+        </button>
+      </nav>
+
+      <!-- Mobile Menu Overlay -->
+      <Transition 
+        enter-active-class="transition duration-200 ease-out" 
+        enter-from-class="opacity-0 -translate-y-4" 
+        enter-to-class="opacity-100 translate-y-0" 
+        leave-active-class="transition duration-150 ease-in" 
+        leave-from-class="opacity-100 translate-y-0" 
+        leave-to-class="opacity-0 -translate-y-4">
+        <div v-if="isMenuOpen" id="mobile-menu" class="md:hidden absolute top-full left-0 w-full bg-white border-b border-neutral-100 shadow-xl px-4 py-6 space-y-4 flex flex-col">
+          <a v-for="link in navLinks" :key="link.href" :href="link.href" @click="isMenuOpen = false"
+             class="text-lg font-medium text-neutral-900 p-2 hover:bg-neutral-50 rounded-lg">
+            {{ link.name }}
+          </a>
+          <div class="pt-4 border-t border-neutral-100">
+            <UButton v-if="phone" :to="`tel:${phone}`" block size="xl" color="blue" class="bg-(--brand) hover:bg-(--brand-dark) text-white rounded-xl">
+              <template #leading>
+                <UIcon name="i-lucide-phone" class="size-5" />
+              </template>
+              Call for Estimate
+            </UButton>
           </div>
         </div>
       </Transition>
@@ -247,142 +221,133 @@ const submitForm = () => {
 
     <main id="content">
       <!-- Hero Section -->
-      <section class="relative overflow-hidden pt-12 pb-20 lg:pt-24 lg:pb-32">
-        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
-            <div class="max-w-2xl">
-              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-(--brand-soft) text-(--brand-ink) text-sm font-semibold mb-6">
-                <UIcon name="i-lucide-shield-check" />
-                <span>Dependable Roofing Experts</span>
+      <section class="relative overflow-hidden bg-neutral-50 pt-16 pb-24 lg:pt-32 lg:pb-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-2 gap-12 items-center">
+          <div class="relative z-10 space-y-8 text-center lg:text-left">
+            <div v-if="rating" class="inline-flex items-center gap-2 px-3 py-1 bg-white rounded-full border border-neutral-200 shadow-xs">
+              <div class="flex items-center text-amber-400">
+                <UIcon name="i-lucide-star" class="size-4 fill-current" />
               </div>
-              <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight text-balance mb-6">
-                Protect Your Home with <span class="text-(--brand)">Expert Roofing</span> Solutions
-              </h1>
-              <p class="text-lg sm:text-xl text-slate-600 leading-relaxed text-pretty mb-10">
-                Sea Breeze Roofing provides professional, fast, and dependable roofing services across Central California. From minor repairs to complete replacements, we get the job done right.
-              </p>
-              
-              <div class="flex flex-col sm:flex-row gap-4">
-                <UButton 
-                  v-if="phone"
-                  size="xl" 
-                  :to="`tel:${formatPhone(phone)}`" 
-                  class="bg-(--brand) hover:bg-(--brand-dark) px-8"
-                >
-                  Get a Free Estimate
-                </UButton>
-                <UButton 
-                  variant="outline" 
-                  size="xl" 
-                  href="#contact"
-                  class="border-slate-200 text-slate-700 hover:bg-slate-50 px-8"
-                >
-                  Message Us
-                </UButton>
-              </div>
+              <span class="text-sm font-semibold text-neutral-700">{{ rating }} Rating</span>
+              <span class="text-neutral-300">|</span>
+              <span class="text-sm text-neutral-500">{{ reviewCount }} Reviews</span>
+            </div>
+            
+            <h1 class="text-4xl sm:text-5xl lg:text-7xl font-extrabold tracking-tight text-neutral-900 text-balance leading-[1.1]">
+              Professional Roofing <br class="hidden lg:block"> <span class="text-(--brand-ink)">You Can Depend On.</span>
+            </h1>
+            
+            <p class="text-lg sm:text-xl text-neutral-600 max-w-xl mx-auto lg:mx-0 text-pretty">
+              Sea Breeze Roofing delivers fast, professional, and high-quality roofing solutions. From emergency repairs to complete installations, we protect what matters most.
+            </p>
 
-              <!-- Trust Signal -->
-              <div class="mt-10 flex items-center gap-4">
-                <div class="flex -space-x-2">
-                  <div v-for="i in 3" :key="i" class="size-10 rounded-full border-2 border-white bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-400">
-                    <UIcon name="i-lucide-user" />
-                  </div>
-                </div>
-                <div class="text-sm">
-                  <div class="flex items-center gap-1 text-amber-500">
-                    <UIcon v-for="i in 5" :key="i" name="i-lucide-star" class="size-4 fill-current" />
-                  </div>
-                  <p class="text-slate-500 font-medium">Join 3+ happy local clients</p>
-                </div>
+            <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4">
+              <UButton href="#contact" size="xl" color="blue" class="w-full sm:w-auto px-8 py-4 bg-(--brand) hover:bg-(--brand-dark) text-white text-lg font-bold rounded-2xl shadow-lg transition-transform active:scale-95">
+                Get a Free Estimate
+              </UButton>
+              <UButton v-if="phone" :to="`tel:${phone}`" variant="ghost" size="xl" color="neutral" class="w-full sm:w-auto px-8 py-4 border-2 border-neutral-200 hover:bg-white text-neutral-700 font-semibold rounded-2xl">
+                <template #leading>
+                  <UIcon name="i-lucide-phone" class="size-5" />
+                </template>
+                {{ phone }}
+              </UButton>
+            </div>
+          </div>
+
+          <!-- Hero Image Composition -->
+          <div class="relative flex justify-center">
+            <div class="relative w-full aspect-[4/3] rounded-3xl overflow-hidden shadow-2xl border-4 border-white">
+              <img v-if="b?.thumbnail" :src="b.thumbnail" :alt="businessName" class="w-full h-full object-cover" loading="eager" fetchpriority="high" referrerpolicy="no-referrer" />
+              <!-- Illustrative Fallback if thumbnail is small or missing -->
+              <img v-else src="https://images.unsplash.com/photo-1635424710928-0544e851294a?auto=format&fit=crop&q=80&w=1200" alt="New roof construction" class="w-full h-full object-cover" loading="eager" fetchpriority="high" />
+              <div class="absolute inset-0 bg-linear-to-t from-black/60 via-transparent to-transparent flex items-end p-8">
+                <p class="text-white text-sm font-medium italic opacity-90 italic">Illustrative example of professional roofing installation</p>
               </div>
             </div>
-
-            <div class="relative group">
-              <div class="absolute -inset-4 bg-(--brand-soft) rounded-2xl -rotate-2 transition-transform group-hover:rotate-0 duration-500"></div>
-              <div class="relative bg-slate-200 rounded-xl overflow-hidden aspect-4/3 shadow-2xl">
-                <img 
-                  v-if="b.value?.thumbnail"
-                  :src="b.value.thumbnail" 
-                  :alt="businessName"
-                  class="w-full h-full object-cover"
-                  fetchpriority="high"
-                  loading="eager"
-                  referrerpolicy="no-referrer"
-                />
-                <div v-else class="w-full h-full flex items-center justify-center bg-slate-50">
-                  <UIcon name="i-lucide-house" class="size-24 text-slate-200" />
-                </div>
+            <!-- Floating Decorative Card -->
+            <div class="absolute -bottom-6 -left-6 hidden xl:flex bg-white p-4 rounded-2xl shadow-xl border border-neutral-100 items-center gap-4 animate-bounce-subtle">
+              <div class="size-12 bg-green-100 rounded-full flex items-center justify-center text-green-600">
+                <UIcon name="i-lucide-check-circle" class="size-6" />
+              </div>
+              <div>
+                <p class="text-sm font-bold text-neutral-900">Highly Recommended</p>
+                <p class="text-xs text-neutral-500">Exceeding expectations</p>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Highlights Bar -->
-      <section class="bg-slate-900 text-white py-12">
-        <div class="container mx-auto px-4">
+      <!-- Stats / Highlights -->
+      <section class="py-12 bg-white">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-8">
-            <div class="text-center">
-              <div class="text-3xl font-bold text-(--brand) mb-1">3.7/5</div>
-              <div class="text-slate-400 text-sm uppercase tracking-widest font-bold">Rating</div>
+            <div class="text-center p-6 bg-(--brand-soft) rounded-2xl border border-neutral-100">
+              <p class="text-3xl font-extrabold text-(--brand-ink)">{{ rating || '5.0' }}</p>
+              <p class="text-sm font-medium text-neutral-600 mt-1 uppercase tracking-wider">Average Rating</p>
             </div>
-            <div class="text-center">
-              <div class="text-3xl font-bold text-(--brand) mb-1">Fast</div>
-              <div class="text-slate-400 text-sm uppercase tracking-widest font-bold">Execution</div>
+            <div class="text-center p-6 bg-(--brand-soft) rounded-2xl border border-neutral-100">
+              <p class="text-3xl font-extrabold text-(--brand-ink)">Fast</p>
+              <p class="text-sm font-medium text-neutral-600 mt-1 uppercase tracking-wider">Project Speed</p>
             </div>
-            <div class="text-center">
-              <div class="text-3xl font-bold text-(--brand) mb-1">Expert</div>
-              <div class="text-slate-400 text-sm uppercase tracking-widest font-bold">Roofing</div>
+            <div class="text-center p-6 bg-(--brand-soft) rounded-2xl border border-neutral-100">
+              <p class="text-3xl font-extrabold text-(--brand-ink)">100%</p>
+              <p class="text-sm font-medium text-neutral-600 mt-1 uppercase tracking-wider">Professional</p>
             </div>
-            <div class="text-center">
-              <div class="text-3xl font-bold text-(--brand) mb-1">CA</div>
-              <div class="text-slate-400 text-sm uppercase tracking-widest font-bold">Service Area</div>
+            <div class="text-center p-6 bg-(--brand-soft) rounded-2xl border border-neutral-100">
+              <p class="text-3xl font-extrabold text-(--brand-ink)">Local</p>
+              <p class="text-sm font-medium text-neutral-600 mt-1 uppercase tracking-wider">Expertise</p>
             </div>
           </div>
         </div>
       </section>
 
       <!-- About Section -->
-      <section id="about" class="py-24 bg-slate-50 scroll-mt-24">
-        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="grid lg:grid-cols-2 gap-16 items-center">
-            <div class="order-2 lg:order-1">
-              <h2 class="text-3xl font-bold text-slate-900 mb-6">Dependable Roofing You Can Count On</h2>
-              <div class="space-y-4 text-slate-600 text-lg leading-relaxed">
+      <section id="about" class="py-24 bg-white scroll-mt-24">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="lg:grid lg:grid-cols-2 lg:gap-16 items-center">
+            <div class="space-y-6">
+              <h2 class="text-sm font-bold tracking-widest text-(--brand-ink) uppercase">Our Story</h2>
+              <h3 class="text-3xl sm:text-4xl font-bold text-neutral-900 leading-tight">
+                Built on dependability and exceptional workmanship.
+              </h3>
+              <div class="prose prose-lg text-neutral-600 max-w-none">
                 <p>
-                  At Sea Breeze Roofing, we understand that your roof is your home's first line of defense. Our team is committed to providing top-quality service that prioritizes both speed and durability.
+                  {{ b?.description || "Sea Breeze Roofing is a dedicated roofing contractor focused on delivering high-quality solutions with a focus on dependability and speed. We understand that your roof is your home's first line of defense, which is why we approach every project with professional expertise." }}
                 </p>
                 <p>
-                  As a specialized <strong>Roofing Contractor</strong>, we focus on results that exceed customer expectations. Our clients frequently highlight our dependability and professional approach to every job, whether large or small.
+                  Our customers frequently highlight our ability to "get things done" and exceed expectations. Whether it's a minor repair or a complete replacement, we treat every home as if it were our own.
                 </p>
               </div>
-              <div class="mt-10 grid grid-cols-1 sm:grid-cols-2 gap-6">
-                <div class="flex gap-4">
-                  <div class="size-10 shrink-0 rounded-lg bg-(--brand) flex items-center justify-center text-white">
-                    <UIcon name="i-lucide-clock" />
+              <ul class="space-y-4 pt-4">
+                <li class="flex items-start gap-3">
+                  <div class="mt-1 size-5 bg-(--brand-soft) rounded-full flex items-center justify-center text-(--brand-ink)">
+                    <UIcon name="i-lucide-check" class="size-3" />
                   </div>
-                  <div>
-                    <h4 class="font-bold text-slate-900">Fast Turnaround</h4>
-                    <p class="text-sm text-slate-500">We get things done quickly without compromising quality.</p>
+                  <span class="text-neutral-700 font-medium">Fast and dependable service timelines</span>
+                </li>
+                <li class="flex items-start gap-3">
+                  <div class="mt-1 size-5 bg-(--brand-soft) rounded-full flex items-center justify-center text-(--brand-ink)">
+                    <UIcon name="i-lucide-check" class="size-3" />
                   </div>
-                </div>
-                <div class="flex gap-4">
-                  <div class="size-10 shrink-0 rounded-lg bg-(--brand) flex items-center justify-center text-white">
-                    <UIcon name="i-lucide-user-check" />
+                  <span class="text-neutral-700 font-medium">Professional workmanship guaranteed</span>
+                </li>
+                <li class="flex items-start gap-3">
+                  <div class="mt-1 size-5 bg-(--brand-soft) rounded-full flex items-center justify-center text-(--brand-ink)">
+                    <UIcon name="i-lucide-check" class="size-3" />
                   </div>
-                  <div>
-                    <h4 class="font-bold text-slate-900">Highly Professional</h4>
-                    <p class="text-sm text-slate-500">A clean, organized, and expert workflow on every site.</p>
-                  </div>
-                </div>
-              </div>
+                  <span class="text-neutral-700 font-medium">Exceptional customer satisfaction focus</span>
+                </li>
+              </ul>
             </div>
-            <div class="order-1 lg:order-2 grid grid-cols-2 gap-4">
-              <div class="bg-slate-200 rounded-xl aspect-square overflow-hidden mt-8">
-                <img src="https://images.unsplash.com/photo-1632759162444-1100f9189736?q=80&w=600&auto=format&fit=crop" alt="Roofing work" class="w-full h-full object-cover grayscale hover:grayscale-0 transition-all" />
+            <div class="mt-12 lg:mt-0 grid grid-cols-2 gap-4">
+              <div class="space-y-4">
+                <img src="https://images.unsplash.com/photo-1449156001935-d2863fb72690?auto=format&fit=crop&q=80&w=600" alt="Roof repair work" class="rounded-2xl shadow-lg aspect-square object-cover" />
+                <img src="https://images.unsplash.com/photo-1632759145351-1d592919f522?auto=format&fit=crop&q=80&w=600" alt="New roof shingles" class="rounded-2xl shadow-lg aspect-[3/4] object-cover" />
               </div>
-              <div class="bg-slate-200 rounded-xl aspect-square overflow-hidden">
-                <img src="https://images.unsplash.com/photo-1541888946425-d81bb19240f5?q=80&w=600&auto=format&fit=crop" alt="House under construction" class="w-full h-full object-cover grayscale hover:grayscale-0 transition-all" />
+              <div class="space-y-4 pt-12">
+                <img src="https://images.unsplash.com/photo-1516880711640-ef7db81be3e1?auto=format&fit=crop&q=80&w=600" alt="Residential building" class="rounded-2xl shadow-lg aspect-[3/4] object-cover" />
+                <img src="https://images.unsplash.com/photo-1541888946425-d81bb19480c5?auto=format&fit=crop&q=80&w=600" alt="Construction detail" class="rounded-2xl shadow-lg aspect-square object-cover" />
               </div>
             </div>
           </div>
@@ -390,225 +355,278 @@ const submitForm = () => {
       </section>
 
       <!-- Services Section -->
-      <section id="services" class="py-24 scroll-mt-24">
-        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="text-center max-w-3xl mx-auto mb-16">
-            <h2 class="text-3xl sm:text-4xl font-bold text-slate-900 mb-4">Complete Roofing Solutions</h2>
-            <p class="text-slate-600 text-lg">We offer a comprehensive range of roofing services tailored to the specific needs of residential properties in California.</p>
+      <section id="services" class="py-24 bg-neutral-50 scroll-mt-24">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="text-center max-w-3xl mx-auto mb-16 space-y-4">
+            <h2 class="text-sm font-bold tracking-widest text-(--brand-ink) uppercase">Specialized Solutions</h2>
+            <h3 class="text-4xl font-bold text-neutral-900">What We Do Best</h3>
+            <p class="text-lg text-neutral-600">Expert services tailored to protect your home from the elements.</p>
           </div>
           
-          <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-8">
-            <div class="p-8 bg-white border border-slate-100 rounded-2xl shadow-xs hover:shadow-md transition-shadow">
-              <div class="size-14 rounded-xl bg-(--brand-soft) text-(--brand-ink) flex items-center justify-center mb-6">
-                <UIcon name="i-lucide-wrench" class="size-8" />
+          <div class="grid md:grid-cols-3 gap-8">
+            <div class="bg-white p-8 rounded-3xl shadow-xs border border-neutral-100 hover:shadow-md transition-shadow">
+              <div class="size-14 bg-(--brand-soft) rounded-2xl flex items-center justify-center text-(--brand-ink) mb-6">
+                <UIcon name="i-lucide-home" class="size-8" />
               </div>
-              <h3 class="text-xl font-bold text-slate-900 mb-4">Roof Repairs</h3>
-              <p class="text-slate-600 leading-relaxed">Fixing leaks, damaged shingles, and weather-related issues to extend the life of your current roof.</p>
+              <h4 class="text-xl font-bold mb-4">Residential Roofing</h4>
+              <p class="text-neutral-600 leading-relaxed">Full installation of high-quality roofing systems designed to last for decades.</p>
             </div>
             
-            <div class="p-8 bg-white border border-slate-100 rounded-2xl shadow-xs hover:shadow-md transition-shadow">
-              <div class="size-14 rounded-xl bg-(--brand-soft) text-(--brand-ink) flex items-center justify-center mb-6">
+            <div class="bg-white p-8 rounded-3xl shadow-xs border border-neutral-100 hover:shadow-md transition-shadow">
+              <div class="size-14 bg-(--brand-soft) rounded-2xl flex items-center justify-center text-(--brand-ink) mb-6">
                 <UIcon name="i-lucide-hammer" class="size-8" />
               </div>
-              <h3 class="text-xl font-bold text-slate-900 mb-4">Full Replacement</h3>
-              <p class="text-slate-600 leading-relaxed">Professional installation of high-quality roofing materials for complete peace of mind and home value.</p>
+              <h4 class="text-xl font-bold mb-4">Roof Repairs</h4>
+              <p class="text-neutral-600 leading-relaxed">Fast, dependable leak detection and structural repairs to restore your roof's integrity.</p>
             </div>
-            
-            <div class="p-8 bg-white border border-slate-100 rounded-2xl shadow-xs hover:shadow-md transition-shadow">
-              <div class="size-14 rounded-xl bg-(--brand-soft) text-(--brand-ink) flex items-center justify-center mb-6">
-                <UIcon name="i-lucide-search" class="size-8" />
+
+            <div class="bg-white p-8 rounded-3xl shadow-xs border border-neutral-100 hover:shadow-md transition-shadow">
+              <div class="size-14 bg-(--brand-soft) rounded-2xl flex items-center justify-center text-(--brand-ink) mb-6">
+                <UIcon name="i-lucide-zap" class="size-8" />
               </div>
-              <h3 class="text-xl font-bold text-slate-900 mb-4">Inspections</h3>
-              <p class="text-slate-600 leading-relaxed">Thorough assessments to identify potential problems before they become costly emergencies.</p>
+              <h4 class="text-xl font-bold mb-4">Emergency Service</h4>
+              <p class="text-neutral-600 leading-relaxed">We understand when things need fixing fast. Dependable response when you need it most.</p>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Reviews Section -->
-      <section v-if="reviews.length > 0" id="reviews" class="py-24 bg-slate-900 text-white scroll-mt-24">
-        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="flex flex-col md:flex-row items-end justify-between gap-6 mb-16">
-            <div class="max-w-2xl">
-              <h2 class="text-3xl sm:text-4xl font-bold mb-4">What Our Clients Say</h2>
-              <p class="text-slate-400 text-lg">We take pride in our reputation for speed, dependability, and professional workmanship.</p>
+      <!-- Gallery Section -->
+      <section id="gallery" class="py-24 bg-white scroll-mt-24">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
+            <div class="space-y-4">
+              <h2 class="text-sm font-bold tracking-widest text-(--brand-ink) uppercase">Project Showcase</h2>
+              <h3 class="text-4xl font-bold text-neutral-900">Our Work in Action</h3>
             </div>
-            <div class="flex items-center gap-4 bg-white/5 p-4 rounded-xl border border-white/10">
-              <div class="text-4xl font-bold text-(--brand)">3.7</div>
-              <div class="text-sm">
-                <div class="flex text-amber-500 mb-1">
-                  <UIcon v-for="i in 4" :key="i" name="i-lucide-star" class="size-4 fill-current" />
-                  <UIcon name="i-lucide-star-half" class="size-4 fill-current" />
-                </div>
-                <p class="text-slate-300 font-medium">Average Rating ({{ b.value?.review_count }} Reviews)</p>
+            <p class="text-neutral-500 max-w-sm">A glimpse into the quality and professionalism we bring to every job site.</p>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6">
+            <div v-if="b?.thumbnail" class="aspect-video rounded-2xl overflow-hidden group">
+              <img :src="b.thumbnail" alt="Sea Breeze Roofing Office" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" referrerpolicy="no-referrer" />
+            </div>
+            <div class="aspect-video rounded-2xl overflow-hidden group">
+              <img src="https://images.unsplash.com/photo-1635424710928-0544e851294a?auto=format&fit=crop&q=80&w=800" alt="Roof installation" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+            </div>
+            <div class="aspect-video rounded-2xl overflow-hidden group">
+              <img src="https://images.unsplash.com/photo-1449156001935-d2863fb72690?auto=format&fit=crop&q=80&w=800" alt="Roof detailing" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+            </div>
+            <div class="aspect-video rounded-2xl overflow-hidden group">
+              <img src="https://images.unsplash.com/photo-1584622781564-1d9876a13d00?auto=format&fit=crop&q=80&w=800" alt="Modern house roof" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+            </div>
+            <div class="aspect-video rounded-2xl overflow-hidden group">
+              <img src="https://images.unsplash.com/photo-1541888946425-d81bb19480c5?auto=format&fit=crop&q=80&w=800" alt="Shingle installation" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+            </div>
+            <div class="aspect-video rounded-2xl overflow-hidden group">
+              <img src="https://images.unsplash.com/photo-1605276374104-dee2a0ed3cd6?auto=format&fit=crop&q=80&w=800" alt="Roof construction site" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+            </div>
+          </div>
+          <p class="mt-8 text-center text-sm text-neutral-400 italic">Images above are illustrative of our professional roofing capabilities.</p>
+        </div>
+      </section>
+
+      <!-- Testimonials Section -->
+      <section id="reviews" class="py-24 bg-(--brand-soft) scroll-mt-24">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="text-center mb-16">
+            <h2 class="text-sm font-bold tracking-widest text-(--brand-ink) uppercase mb-4">Client Feedback</h2>
+            <h3 class="text-4xl font-bold text-neutral-900 mb-6">What Our Customers Say</h3>
+            <div v-if="rating" class="flex flex-col items-center gap-2">
+              <div class="flex items-center text-amber-400 gap-1">
+                <UIcon v-for="i in 5" :key="i" :name="i <= Math.floor(rating) ? 'i-lucide-star' : 'i-lucide-star-half'" class="size-6 fill-current" />
               </div>
+              <p class="text-neutral-600 font-medium">Rated {{ rating }} out of 5 based on {{ reviewCount }} Google reviews</p>
             </div>
           </div>
 
           <div class="grid md:grid-cols-2 gap-8">
-            <div 
-              v-for="review in reviews" 
-              :key="review.published_at"
-              class="p-8 bg-white/5 rounded-2xl border border-white/10 relative"
-            >
+            <div v-for="review in reviews" :key="review.review_id" class="bg-white p-8 rounded-3xl shadow-sm border border-neutral-100 flex flex-col h-full">
               <div class="flex items-center gap-4 mb-6">
                 <UAvatar :src="review.ProfilePicture" :alt="review.Name" size="lg" />
                 <div>
-                  <h4 class="font-bold text-white">{{ review.Name }}</h4>
-                  <div class="flex text-amber-500 text-xs">
-                    <UIcon v-for="i in review.Rating" :key="i" name="i-lucide-star" class="fill-current" />
-                  </div>
+                  <p class="font-bold text-neutral-900">{{ review.Name }}</p>
+                  <p class="text-xs text-neutral-500">{{ review.When }}</p>
+                </div>
+                <div class="ml-auto flex text-amber-400">
+                  <UIcon v-for="i in 5" :key="i" name="i-lucide-star" class="size-4 fill-current" v-show="i <= review.Rating" />
                 </div>
               </div>
-              <blockquote class="text-lg text-slate-300 italic leading-relaxed">
-                "{{ review.text_original || review.Description }}"
+              <blockquote class="text-neutral-700 italic flex-grow leading-relaxed">
+                "{{ review.Description || review.text_original }}"
               </blockquote>
+              <div v-if="review.reply_text_original" class="mt-6 pl-4 border-l-2 border-(--brand-soft) italic text-sm text-neutral-500">
+                <p class="font-semibold text-neutral-800 mb-1">Response from Owner:</p>
+                "{{ review.reply_text_original }}"
+              </div>
             </div>
+          </div>
+          
+          <div class="mt-12 text-center">
+            <UButton v-if="b?.reviews_link" :to="b.reviews_link" target="_blank" variant="outline" size="lg" class="rounded-full border-2">
+              Read all reviews on Google
+            </UButton>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ Section -->
+      <section class="py-24 bg-white">
+        <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="text-center mb-12">
+            <h2 class="text-3xl font-bold text-neutral-900">Frequently Asked Questions</h2>
+          </div>
+          <div class="space-y-4">
+            <details class="group bg-neutral-50 rounded-2xl border border-neutral-100">
+              <summary class="flex items-center justify-between p-6 cursor-pointer list-none">
+                <span class="font-bold text-neutral-900">How quickly can you start a roofing project?</span>
+                <UIcon name="i-lucide-chevron-down" class="size-5 transition-transform group-open:rotate-180" />
+              </summary>
+              <div class="px-6 pb-6 text-neutral-600">
+                Our customers describe us as fast and dependable. We aim to get your repairs or installation started as promptly as possible, especially for emergency fixes.
+              </div>
+            </details>
+            <details class="group bg-neutral-50 rounded-2xl border border-neutral-100">
+              <summary class="flex items-center justify-between p-6 cursor-pointer list-none">
+                <span class="font-bold text-neutral-900">Are you a professional roofing company?</span>
+                <UIcon name="i-lucide-chevron-down" class="size-5 transition-transform group-open:rotate-180" />
+              </summary>
+              <div class="px-6 pb-6 text-neutral-600">
+                Yes, Sea Breeze Roofing is a professional roofing contractor. Reviewers consistently mention our professionalism and high-quality workmanship.
+              </div>
+            </details>
+            <details class="group bg-neutral-50 rounded-2xl border border-neutral-100">
+              <summary class="flex items-center justify-between p-6 cursor-pointer list-none">
+                <span class="font-bold text-neutral-900">What services do you provide?</span>
+                <UIcon name="i-lucide-chevron-down" class="size-5 transition-transform group-open:rotate-180" />
+              </summary>
+              <div class="px-6 pb-6 text-neutral-600">
+                We specialize in residential roofing installations and dependable roof repairs. Whether you have a leak or need a completely new roof, we can help.
+              </div>
+            </details>
+            <details class="group bg-neutral-50 rounded-2xl border border-neutral-100">
+              <summary class="flex items-center justify-between p-6 cursor-pointer list-none">
+                <span class="font-bold text-neutral-900">Do you offer free estimates?</span>
+                <UIcon name="i-lucide-chevron-down" class="size-5 transition-transform group-open:rotate-180" />
+              </summary>
+              <div class="px-6 pb-6 text-neutral-600">
+                Yes! Please call us at {{ phone }} or use the contact form below to request your estimate.
+              </div>
+            </details>
           </div>
         </div>
       </section>
 
       <!-- Contact Section -->
-      <section id="contact" class="py-24 bg-white scroll-mt-24">
-        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="grid lg:grid-cols-5 gap-16">
-            <!-- Info Column -->
-            <div class="lg:col-span-2">
-              <h2 class="text-3xl font-bold text-slate-900 mb-6">Get in Touch</h2>
-              <p class="text-slate-600 text-lg mb-10">
-                Ready to start your roofing project? Contact Sea Breeze Roofing today for a professional assessment and free estimate.
-              </p>
+      <section id="contact" class="py-24 bg-neutral-900 text-white scroll-mt-24">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="lg:grid lg:grid-cols-2 lg:gap-16">
+            <div>
+              <h2 class="text-3xl sm:text-4xl font-bold mb-6">Get in Touch</h2>
+              <p class="text-neutral-400 text-lg mb-10">Ready to start your project or need a repair? Contact us today for dependable service.</p>
               
-              <div class="space-y-6">
-                <div v-if="phone" class="flex items-start gap-4">
-                  <div class="size-12 shrink-0 rounded-full bg-(--brand-soft) text-(--brand-ink) flex items-center justify-center">
+              <div class="space-y-8">
+                <div v-if="phone" class="flex items-center gap-6 group">
+                  <div class="size-14 bg-neutral-800 rounded-2xl flex items-center justify-center text-(--brand-ink) group-hover:bg-(--brand) group-hover:text-white transition-colors">
                     <UIcon name="i-lucide-phone" class="size-6" />
                   </div>
                   <div>
-                    <h4 class="font-bold text-slate-900">Phone</h4>
-                    <a :href="`tel:${formatPhone(phone)}`" class="text-slate-600 hover:text-(--brand-ink) text-lg transition-colors">{{ phone }}</a>
+                    <p class="text-sm font-medium text-neutral-500 uppercase tracking-wider">Call Us</p>
+                    <a :href="`tel:${phone}`" class="text-xl font-bold hover:text-(--brand-ink) transition-colors">{{ phone }}</a>
                   </div>
                 </div>
 
-                <div v-if="email" class="flex items-start gap-4">
-                  <div class="size-12 shrink-0 rounded-full bg-(--brand-soft) text-(--brand-ink) flex items-center justify-center">
+                <div v-if="b?.emails?.[0]" class="flex items-center gap-6 group">
+                  <div class="size-14 bg-neutral-800 rounded-2xl flex items-center justify-center text-(--brand-ink) group-hover:bg-(--brand) group-hover:text-white transition-colors">
                     <UIcon name="i-lucide-mail" class="size-6" />
                   </div>
                   <div>
-                    <h4 class="font-bold text-slate-900">Email</h4>
-                    <a :href="`mailto:${email}`" class="text-slate-600 hover:text-(--brand-ink) text-lg transition-colors">{{ email }}</a>
+                    <p class="text-sm font-medium text-neutral-500 uppercase tracking-wider">Email Us</p>
+                    <a :href="`mailto:${b.emails[0]}`" class="text-xl font-bold hover:text-(--brand-ink) transition-colors">{{ b.emails[0] }}</a>
                   </div>
                 </div>
 
-                <div class="flex items-start gap-4">
-                  <div class="size-12 shrink-0 rounded-full bg-(--brand-soft) text-(--brand-ink) flex items-center justify-center">
+                <div class="flex items-center gap-6 group">
+                  <div class="size-14 bg-neutral-800 rounded-2xl flex items-center justify-center text-(--brand-ink) group-hover:bg-(--brand) group-hover:text-white transition-colors">
                     <UIcon name="i-lucide-map-pin" class="size-6" />
                   </div>
                   <div>
-                    <h4 class="font-bold text-slate-900">Service Area</h4>
-                    <p class="text-slate-600 text-lg">Central California (Fresno & Surrounding Areas)</p>
+                    <p class="text-sm font-medium text-neutral-500 uppercase tracking-wider">Location</p>
+                    <p class="text-xl font-bold">Serving the Central Valley & Coast</p>
                   </div>
                 </div>
               </div>
 
-              <!-- Map Fallback / Directions -->
-              <div v-if="b.value?.link" class="mt-12 p-6 bg-slate-50 rounded-2xl border border-slate-100">
-                <h4 class="font-bold text-slate-900 mb-2">View on Maps</h4>
-                <p class="text-slate-500 mb-6">See our location and read more reviews directly on Google.</p>
-                <UButton 
-                  block 
-                  :href="b.value.link" 
-                  target="_blank" 
-                  rel="noopener noreferrer"
-                  color="white"
-                  class="rounded-xl py-3 shadow-sm border-slate-200"
-                >
-                  <UIcon name="i-lucide-external-link" />
-                  Get Directions
-                </UButton>
+              <!-- Map Embed -->
+              <div v-if="b?.latitude && (b?.longitude || b?.longtitude)" class="mt-12 h-64 bg-neutral-800 rounded-3xl overflow-hidden border border-neutral-700">
+                <iframe
+                  width="100%"
+                  height="100%"
+                  frameborder="0"
+                  style="border:0"
+                  :src="`https://www.google.com/maps?q=${b.latitude},${b.longitude || b.longtitude}&hl=en&z=14&output=embed`"
+                  allowfullscreen
+                  loading="lazy"
+                  referrerpolicy="no-referrer-when-downgrade"
+                ></iframe>
               </div>
             </div>
 
-            <!-- Form Column -->
-            <div class="lg:col-span-3">
-              <div class="bg-white p-8 sm:p-10 rounded-3xl border border-slate-100 shadow-xl">
-                <h3 class="text-2xl font-bold text-slate-900 mb-2">Send an Enquiry</h3>
-                <p class="text-slate-500 mb-8">Fill out the form below and we will get back to you as soon as possible.</p>
-
-                <form @submit.prevent="submitForm" class="space-y-6">
+            <!-- Contact Form Card -->
+            <div class="mt-12 lg:mt-0">
+              <div class="bg-white rounded-3xl p-8 shadow-2xl text-neutral-900">
+                <h3 class="text-2xl font-bold mb-2">Request an Estimate</h3>
+                <p class="text-neutral-500 mb-8">Fill out the form below and we'll be in touch soon.</p>
+                
+                <form @submit.prevent="handleContact" class="space-y-5">
                   <!-- Honeypot -->
                   <div class="hidden" aria-hidden="true">
                     <input v-model="form.website" type="text" tabindex="-1" autocomplete="off" />
                   </div>
 
-                  <div class="grid sm:grid-cols-2 gap-6">
+                  <div class="grid sm:grid-cols-2 gap-5">
                     <div class="space-y-2">
-                      <label class="text-sm font-bold text-slate-700 ml-1">Name</label>
-                      <input 
-                        v-model="form.name" 
-                        required 
-                        maxlength="100"
-                        placeholder="John Doe"
-                        class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-(--brand) focus:ring-4 focus:ring-(--brand-soft) outline-hidden transition-all"
-                      />
+                      <label for="name" class="text-sm font-bold text-neutral-700">Full Name *</label>
+                      <input id="name" v-model="form.name" required type="text" placeholder="John Doe" 
+                             class="w-full bg-neutral-50 border-2 border-neutral-100 rounded-xl px-4 py-3 focus:outline-hidden focus:border-(--brand) transition-colors" />
                     </div>
                     <div class="space-y-2">
-                      <label class="text-sm font-bold text-slate-700 ml-1">Email</label>
-                      <input 
-                        v-model="form.email" 
-                        type="email" 
-                        required 
-                        maxlength="254"
-                        placeholder="john@example.com"
-                        class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-(--brand) focus:ring-4 focus:ring-(--brand-soft) outline-hidden transition-all"
-                      />
+                      <label for="email" class="text-sm font-bold text-neutral-700">Email Address *</label>
+                      <input id="email" v-model="form.email" required type="email" placeholder="john@example.com" 
+                             class="w-full bg-neutral-50 border-2 border-neutral-100 rounded-xl px-4 py-3 focus:outline-hidden focus:border-(--brand) transition-colors" />
                     </div>
                   </div>
 
                   <div class="space-y-2">
-                    <label class="text-sm font-bold text-slate-700 ml-1">Phone (Optional)</label>
-                    <input 
-                      v-model="form.phone" 
-                      type="tel"
-                      maxlength="30"
-                      placeholder="(555) 000-0000"
-                      class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-(--brand) focus:ring-4 focus:ring-(--brand-soft) outline-hidden transition-all"
-                    />
+                    <label for="phone" class="text-sm font-bold text-neutral-700">Phone Number</label>
+                    <input id="phone" v-model="form.phone" type="tel" placeholder="(555) 000-0000" 
+                           class="w-full bg-neutral-50 border-2 border-neutral-100 rounded-xl px-4 py-3 focus:outline-hidden focus:border-(--brand) transition-colors" />
                   </div>
 
                   <div class="space-y-2">
-                    <label class="text-sm font-bold text-slate-700 ml-1">Message</label>
-                    <textarea 
-                      v-model="form.message" 
-                      required 
-                      maxlength="2000"
-                      rows="5"
-                      placeholder="Tell us about your roofing project..."
-                      class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-(--brand) focus:ring-4 focus:ring-(--brand-soft) outline-hidden transition-all resize-none"
-                    ></textarea>
+                    <label for="message" class="text-sm font-bold text-neutral-700">Message *</label>
+                    <textarea id="message" v-model="form.message" required rows="4" placeholder="How can we help?" 
+                              class="w-full bg-neutral-50 border-2 border-neutral-100 rounded-xl px-4 py-3 focus:outline-hidden focus:border-(--brand) transition-colors resize-none"></textarea>
                   </div>
 
-                  <div class="pt-2">
-                    <UButton 
-                      block 
-                      size="xl" 
-                      type="submit"
-                      class="bg-(--brand) hover:bg-(--brand-dark) py-4 rounded-xl shadow-lg shadow-(--brand-soft)"
-                    >
-                      Prepare Email Enquiry
-                    </UButton>
-                    <p class="mt-4 text-xs text-center text-slate-400 italic">
-                      This form opens your email app with your message ready to send.
+                  <div v-if="formStatus === 'success'" class="bg-green-50 text-green-700 p-4 rounded-xl border border-green-100 animate-in fade-in slide-in-from-top-2">
+                    <p class="font-bold flex items-center gap-2">
+                      <UIcon name="i-lucide-check-circle" class="size-5" />
+                      Ready to send!
                     </p>
+                    <p class="text-sm">Your email application should have opened. If not, please contact us directly at {{ phone }}.</p>
                   </div>
 
-                  <div v-if="formStatus === 'success'" class="p-4 bg-green-50 border border-green-100 rounded-xl text-green-700 text-sm flex gap-3 animate-in fade-in slide-in-from-top-2" aria-live="polite">
-                    <UIcon name="i-lucide-check-circle" class="size-5 shrink-0" />
-                    <div>
-                      <p class="font-bold">Enquiry Prepared</p>
-                      <p>Your email app should have opened. If it did not, contact us directly at <span class="font-bold">{{ email || phone }}</span>.</p>
-                    </div>
-                  </div>
+                  <UButton type="submit" block size="xl" color="blue" 
+                           :disabled="formStatus === 'sending'" 
+                           class="bg-(--brand) hover:bg-(--brand-dark) text-white font-bold py-4 rounded-xl transition-all active:scale-[0.98]">
+                    <span v-if="formStatus === 'sending'">Opening Email App...</span>
+                    <span v-else>Send Message</span>
+                  </UButton>
+                  
+                  <p class="text-center text-xs text-neutral-400">
+                    This form opens your email app with your message ready to send.
+                  </p>
                 </form>
               </div>
             </div>
@@ -618,79 +636,72 @@ const submitForm = () => {
     </main>
 
     <!-- Footer -->
-    <footer class="bg-slate-900 text-white pt-20 pb-10">
-      <div class="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="grid md:grid-cols-4 gap-12 pb-20 border-b border-white/5">
-          <div class="md:col-span-2">
-            <div class="text-2xl font-bold mb-6">Sea Breeze <span class="text-(--brand)">Roofing</span></div>
-            <p class="text-slate-400 text-lg max-w-sm mb-8">
-              Professional roofing contractor serving Central California. Dependable service, fast results, and high-quality workmanship since day one.
-            </p>
-            <div class="flex gap-4">
-              <a v-if="phone" :href="`tel:${formatPhone(phone)}`" class="size-10 rounded-full bg-white/5 flex items-center justify-center hover:bg-(--brand) transition-colors" aria-label="Call Us">
-                <UIcon name="i-lucide-phone" />
-              </a>
-              <a v-if="b.value?.link" :href="b.value.link" target="_blank" class="size-10 rounded-full bg-white/5 flex items-center justify-center hover:bg-(--brand) transition-colors" aria-label="Our Location">
-                <UIcon name="i-lucide-map-pin" />
-              </a>
+    <footer class="bg-white border-t border-neutral-100 pt-16 pb-32">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid md:grid-cols-3 gap-12">
+        <div class="space-y-6">
+          <div class="flex items-center gap-2">
+            <div class="size-8 bg-(--brand) rounded-lg flex items-center justify-center text-white shrink-0">
+              <UIcon name="i-lucide-waves" class="size-5" />
             </div>
+            <span class="text-xl font-bold text-neutral-900">{{ businessName }}</span>
           </div>
-          
-          <div>
-            <h4 class="font-bold text-white mb-6 uppercase tracking-widest text-sm">Navigation</h4>
-            <nav class="flex flex-col gap-4">
-              <a v-for="link in navLinks" :key="link.href" :href="link.href" class="text-slate-400 hover:text-white transition-colors">
-                {{ link.label }}
-              </a>
-            </nav>
+          <p class="text-neutral-500 leading-relaxed">
+            Professional and dependable roofing services serving the Central California region. We specialize in residential installations and fast, effective repairs.
+          </p>
+          <div class="flex items-center gap-4">
+             <UButton v-if="b?.link" :to="b.link" target="_blank" icon="i-lucide-map" color="neutral" variant="ghost" class="rounded-full" />
+             <UButton v-if="b?.web_site" :to="b.web_site" target="_blank" icon="i-lucide-globe" color="neutral" variant="ghost" class="rounded-full" />
           </div>
+        </div>
 
-          <div>
-            <h4 class="font-bold text-white mb-6 uppercase tracking-widest text-sm">Location</h4>
-            <p class="text-slate-400 leading-relaxed">
-              Serving Fresno and the surrounding Central California communities.
-            </p>
-            <p class="mt-4 text-slate-500 text-sm">
-              License-specific information available upon request.
-            </p>
-          </div>
+        <div>
+          <h4 class="font-bold text-neutral-900 mb-6">Quick Links</h4>
+          <ul class="space-y-4">
+            <li v-for="link in navLinks" :key="link.href">
+              <a :href="link.href" class="text-neutral-500 hover:text-(--brand-ink) transition-colors">{{ link.name }}</a>
+            </li>
+          </ul>
         </div>
-        
-        <div class="pt-10 flex flex-col md:flex-row justify-between items-center gap-6 text-slate-500 text-sm">
-          <p>© {{ new Date().getFullYear() }} {{ businessName }}. All rights reserved.</p>
-          <div class="flex gap-6">
-            <span>Roofing Contractor Fresno</span>
-            <span>Dependable Repair</span>
-          </div>
+
+        <div>
+          <h4 class="font-bold text-neutral-900 mb-6">Contact Info</h4>
+          <ul class="space-y-4">
+            <li v-if="phone" class="flex items-start gap-3">
+              <UIcon name="i-lucide-phone" class="size-5 text-neutral-400" />
+              <a :href="`tel:${phone}`" class="text-neutral-500 hover:text-(--brand-ink)">{{ phone }}</a>
+            </li>
+            <li class="flex items-start gap-3">
+              <UIcon name="i-lucide-map-pin" class="size-5 text-neutral-400" />
+              <span class="text-neutral-500">Service areas across California</span>
+            </li>
+            <li class="flex items-start gap-3">
+              <UIcon name="i-lucide-clock" class="size-5 text-neutral-400" />
+              <span class="text-neutral-500">Contact us for business hours & availability</span>
+            </li>
+          </ul>
         </div>
+      </div>
+      
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-16 pt-8 border-t border-neutral-100 flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-neutral-400">
+        <p>&copy; {{ currentYear }} {{ businessName }}. All rights reserved.</p>
+        <p>Expert Roofing Contractor Services</p>
       </div>
     </footer>
 
-    <!-- Sticky Mobile Bar -->
-    <div 
-      v-if="phone"
-      class="md:hidden fixed bottom-0 left-0 w-full bg-white border-t border-slate-100 p-4 shadow-2xl z-40 pb-[env(safe-area-inset-bottom)]"
-    >
-      <div class="flex gap-3">
-        <UButton 
-          block 
-          size="lg" 
-          :to="`tel:${formatPhone(phone)}`" 
-          class="bg-(--brand) hover:bg-(--brand-dark) grow"
-        >
-          <UIcon name="i-lucide-phone" />
-          Call Now
+    <!-- Mobile Sticky Action Bar -->
+    <div class="md:hidden fixed bottom-0 left-0 w-full bg-white border-t border-neutral-100 px-4 py-3 z-50 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
+      <div class="grid grid-cols-2 gap-3">
+        <UButton v-if="phone" :to="`tel:${phone}`" size="xl" block color="blue" class="bg-(--brand) hover:bg-(--brand-dark) rounded-xl font-bold">
+          <template #leading>
+            <UIcon name="i-lucide-phone" class="size-5" />
+          </template>
+          Call
         </UButton>
-        <UButton 
-          v-if="b.value?.link"
-          size="lg" 
-          :href="b.value.link"
-          target="_blank"
-          variant="outline"
-          class="border-slate-200 text-slate-700 px-6"
-          aria-label="Directions"
-        >
-          <UIcon name="i-lucide-map-pin" />
+        <UButton href="#contact" size="xl" block variant="outline" color="neutral" class="border-2 rounded-xl font-bold">
+          <template #leading>
+            <UIcon name="i-lucide-mail" class="size-5" />
+          </template>
+          Inquire
         </UButton>
       </div>
     </div>
@@ -698,20 +709,30 @@ const submitForm = () => {
 </template>
 
 <style>
-/* Modern Tailwind 4 already handles most resets via @import "@nuxt/ui" and tailwindcss */
-:root {
-  --brand: #0ea5e9;
+@keyframes bounce-subtle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
 }
 
-body {
-  margin: 0;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+.animate-bounce-subtle {
+  animation: bounce-subtle 4s ease-in-out infinite;
 }
 
-@media (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: reduce) {
+  .animate-bounce-subtle {
+    animation: none;
+  }
   .scroll-smooth {
-    scroll-behavior: smooth;
+    scroll-behavior: auto !important;
   }
 }
+
+/* Custom UI Overrides */
+.text-balance {
+  text-wrap: balance;
+}
+.text-pretty {
+  text-wrap: pretty;
+}
 </style>
+</template>
